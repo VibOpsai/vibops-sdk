@@ -57,7 +57,7 @@ asyncio.run(main())
 | `compliance` | `check()`, `results()` |
 | `insights` | `list()`, `acknowledge(id)` |
 | `auth` | `login(user, password)`, `me()`, `refresh(token)`, `forgot_password()`, `reset_password()` |
-| `audit` | `list()`, `verify_chain()`, `export()` |
+| `audit` | `list()`, `verify_chain()`, `export()`, `public_key()` |
 | `anomalies` | `list()`, `open()`, `resolve(id)` |
 | `alerts` | `list()`, `rules()`, `create_rule()`, `delete_rule(id)` |
 | `secrets` | `list()`, `create(name, value)`, `delete(name)` |
@@ -74,6 +74,37 @@ asyncio.run(main())
 | `webhooks` | `subscriptions()`, `create_subscription()`, `delete_subscription(id)` |
 | `gpu_health` | `predictions()` |
 | `reselling` | `profile()`, `customers()`, `create_customer()`, `pricing_rules()` |
+
+## Verify an audit export or a receipt offline
+
+A VibOps instance signs what it hands you — the manifest of an audit export and
+every intervention receipt — with an Ed25519 key whose public half is published at
+`GET /api/v1/audit/public-key` (no token needed). With the artefact and that key you
+can check it on your side, without calling the instance back:
+
+```bash
+pip install 'vibops[verify]'
+
+# save the key once
+curl -s https://vibops.example.com/api/v1/audit/public-key > public-key.json
+
+vibops audit verify-export  vibops-audit.json --public-key public-key.json
+vibops audit verify-receipt receipt.json      --public-key public-key.json
+```
+
+Three questions, answered separately:
+
+| Check | What is recomputed |
+|-------|--------------------|
+| **content integrity** | SHA-256 over the canonical rows in hand equals the manifest's `rows_digest`; row count, first and last rows match |
+| **statement authenticity** | the Ed25519 signature over the manifest (or the whole receipt) verifies against the key it names |
+| **third-party dating** | the anchors the manifest lists name rows in hand with the same signature, and match the `vibops.audit.anchor` events your SIEM holds (`--witness <file>`: JSON array, JSON lines, Splunk or Datadog export) |
+
+A check that cannot be established says so in those words — an unsigned export reads
+`statement authenticity: not established (unsigned)` — rather than passing. Exit code
+0 when content and statement hold, 1 otherwise, 2 for a file that is not an artefact.
+`--json` gives the same report machine-readably. `--public-key` also accepts a PEM
+file or the route's URL. The checks are available as functions in `vibops.verify`.
 
 ## Error handling
 

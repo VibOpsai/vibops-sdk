@@ -42,3 +42,11 @@ class AuditResource(Resource):
     async def export(self, format: str = "json") -> dict[str, Any]:
         """Export audit logs in the specified format."""
         return await self._get("audit/export", format=format)
+
+    async def public_key(self) -> dict[str, Any]:
+        """The instance's audit signing keys — public, no token needed.
+
+        What ``vibops audit verify-export`` and ``verify-receipt`` check an
+        export's or a receipt's signature against; save it once, verify offline.
+        """
+        return await self._get("audit/public-key")

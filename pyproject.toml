@@ -25,7 +25,14 @@ Documentation = "https://vibops.ai"
 Issues = "https://github.com/VibOpsai/vibops-sdk/issues"
 
 [project.optional-dependencies]
-dev = ["pytest>=8.0", "pytest-asyncio>=0.23"]
+# Ed25519 checks of signed exports and receipts (`vibops audit verify-*`). Kept
+# out of the base install so an API client does not drag a crypto stack along;
+# without it the report says which check it could not establish, and why.
+verify = ["cryptography>=42.0"]
+dev = ["pytest>=8.0", "pytest-asyncio>=0.23", "cryptography>=42.0"]
+
+[project.scripts]
+vibops = "vibops.cli:main"
 
 [build-system]
 requires = ["setuptools>=68.0"]

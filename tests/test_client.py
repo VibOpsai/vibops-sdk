@@ -135,6 +135,8 @@ async def client():
             return _json_response({"valid": True, "entries_checked": 42})
         if path == "/api/v1/audit/export" and method == "GET":
             return _json_response({"format": "json", "entries": 42})
+        if path == "/api/v1/audit/public-key" and method == "GET":
+            return _json_response({"alg": "ed25519", "configured": True, "keys": [{"key_id": "1532c0aece608a34", "current": True}]})
 
         # --- anomalies ---
         if path == "/api/v1/anomalies" and method == "GET":
@@ -683,6 +685,11 @@ class TestAudit:
     async def test_export(self, client):
         result = await client.audit.export()
         assert result["entries"] == 42
+
+    @pytest.mark.asyncio
+    async def test_public_key(self, client):
+        result = await client.audit.public_key()
+        assert result["keys"][0]["key_id"] == "1532c0aece608a34"
 
 
 class TestAnomalies:

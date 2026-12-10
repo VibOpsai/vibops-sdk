@@ -1,5 +1,12 @@
 # Changelog
 
+## [Unreleased]
+
+### Added
+- `vibops audit verify-export <file>` and `vibops audit verify-receipt <file>`: offline checks of a signed audit export and an intervention receipt — content integrity (`rows_digest` recomputed over the rows in hand), statement authenticity (Ed25519 against the instance's published key, `--public-key` as PEM, saved JSON or URL), third-party dating (the manifest's anchors against the rows and against `--witness`, the anchor events from your SIEM). Each check reports separately and says in words what it could not establish. Exit code 0/1/2.
+- `vibops.verify` exposes the same checks as functions; `audit.public_key()` reads `GET /audit/public-key`.
+- Optional extra `vibops[verify]` (cryptography) for the signature checks; digests and anchors are checked without it.
+
 ## [0.1.0] — 2026-08-18
 
 ### Added
