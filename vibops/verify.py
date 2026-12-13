@@ -302,16 +302,26 @@ def _check_anchors(anchors: list[dict], events: list[dict] | None, keys: dict[st
         return Check(None, "not established (no anchor)",
                      "the manifest lists no anchor: no third party was given a head in this range — the "
                      "instance has no SIEM witness, or the range predates anchoring")
-    inconsistent = []
+    inconsistent, superseded = [], []
     in_hand = 0
     if events is not None:
         rows_by_id = {r.get("id"): r for r in events}
-        for a in anchors:
+        ordered = sorted(anchors, key=lambda a: (a.get("anchored_at") or a.get("head_ts") or ""))
+        for i, a in enumerate(ordered):
             row = rows_by_id.get(a.get("head_row_id"))
             if row is None:
                 continue  # the anchor before the range, legitimately outside the file
             in_hand += 1
-            if row.get("row_hmac") != a.get("head_hmac"):
+            if row.get("row_hmac") == a.get("head_hmac"):
+                continue
+            # A head the rows no longer carry is a contradiction — unless a later
+            # anchor announces a rebuild: the instance anchors the head it is about
+            # to rewrite and the head it produced, so the earlier one is expected to
+            # be gone. Only the last anchor must hold, as the instance's own
+            # verification checks it.
+            if any(later.get("reason") == "rebuild" for later in ordered[i + 1:]):
+                superseded.append(a)
+            else:
                 inconsistent.append(a)
     if inconsistent:
         a = inconsistent[0]
@@ -321,6 +331,8 @@ def _check_anchors(anchors: list[dict], events: list[dict] | None, keys: dict[st
                      "signs differently: the rows were rewritten after that anchor, or the anchor was")
     rebuilds = sum(1 for a in anchors if a.get("reason") == "rebuild")
     rebuild_note = (f"; {rebuilds} chain rebuild(s) announced among them" if rebuilds else "")
+    if superseded:
+        rebuild_note += f", {len(superseded)} earlier head(s) rewritten by it as announced"
     in_hand_note = (f", {in_hand} naming a row in hand with the same signature" if events is not None
                     else " (the rows are not in hand in this format)")
     if witness is None:

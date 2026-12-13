@@ -269,6 +269,34 @@ def test_an_anchor_contradicting_the_rows_fails_the_dating(instance):
     assert report.verified is True
 
 
+def test_an_announced_rebuild_leaves_its_before_anchor_without_contradiction(instance):
+    """Measured in the 13/12/2026 review: the instance anchors the head it is about
+    to rewrite (reason rebuild) and the head it produced; the first one's row is
+    then re-signed. Counting it as a contradiction made every export after a
+    rebuild read 'NOT established' forever, while the instance's own
+    verification — which checks the latest anchor only — stayed green."""
+    rows = instance.rows(4)
+    old_head = dict(rows[3], row_hmac="the-head-before-the-rebuild")
+    before = instance.anchor_event(old_head, 4, reason="rebuild", anchored_by="ops@example.org")
+    after = instance.anchor_event(rows[3], 5, reason="rebuild", anchored_by="ops@example.org")
+    before_a = anchor_of(before, anchored_at="2026-12-10T11:00:00+00:00")
+    after_a = anchor_of(after, anchored_at="2026-12-10T11:00:05+00:00")
+    report = v.verify_export(instance.export(rows, anchors=[before_a, after_a]), instance.keys)
+    assert report.dated.ok is None, report.dated
+    assert "1 earlier head(s) rewritten by it as announced" in report.dated.detail
+    # With the witness's copy of both events, the dating is established.
+    with_witness = v.verify_export(instance.export(rows, anchors=[before_a, after_a]), instance.keys, [before, after])
+    assert with_witness.dated.ok is True
+    # The same vanished head with no rebuild announced after it is the tamper it looks like.
+    scheduled_after = anchor_of(instance.anchor_event(rows[3], 5), anchored_at="2026-12-10T11:00:05+00:00")
+    report = v.verify_export(instance.export(rows, anchors=[before_a, scheduled_after]), instance.keys)
+    assert report.dated.ok is False and "anchor contradicts the rows" in report.dated.summary
+    # And the latest anchor must always hold, rebuild or not.
+    last_rewritten = anchor_of(instance.anchor_event(old_head, 5, reason="rebuild"), anchored_at="2026-12-10T11:00:05+00:00")
+    report = v.verify_export(instance.export(rows, anchors=[after_a, last_rewritten]), instance.keys)
+    assert report.dated.ok is False
+
+
 def test_the_witness_copy_establishes_the_dating(instance, tmp_path):
     rows = instance.rows(6)
     scheduled = instance.anchor_event(rows[2], 3)
